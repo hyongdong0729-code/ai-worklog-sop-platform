@@ -169,27 +169,41 @@ function renderMarkdownHtml(md) {
   return html;
 }
 
-// -------------------- Data Persistence (API + localStorage fallback) --------------------
+// -------------------- Data Persistence (API + localStorage / static seed fallback) --------------------
 async function initData() {
-  try {
-    const health = await fetch('/api/health');
-    if (health.ok) {
-      state.serverOnline = true;
-      const [logsRes, settingsRes] = await Promise.all([fetch('/api/logs'), fetch('/api/settings')]);
-      if (logsRes.ok) state.logs = await logsRes.json();
-      if (settingsRes.ok) {
-        const s = await settingsRes.json();
-        state.settings = { ...state.settings, ...s };
+  state.serverOnline = false;
+  const isStaticHost = location.protocol === 'file:' || location.hostname.endsWith('github.io');
+
+  if (!isStaticHost) {
+    try {
+      const health = await fetch('/api/health');
+      if (health.ok) {
+        state.serverOnline = true;
+        const [logsRes, settingsRes] = await Promise.all([fetch('/api/logs'), fetch('/api/settings')]);
+        if (logsRes.ok) state.logs = await logsRes.json();
+        if (settingsRes.ok) {
+          const s = await settingsRes.json();
+          state.settings = { ...state.settings, ...s };
+        }
+        localStorage.setItem(STORAGE_LOGS_KEY, JSON.stringify(state.logs));
+        localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(state.settings));
       }
-      localStorage.setItem(STORAGE_LOGS_KEY, JSON.stringify(state.logs));
-      localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(state.settings));
+    } catch {
+      state.serverOnline = false;
     }
-  } catch {
-    state.serverOnline = false;
+  }
+
+  if (!state.serverOnline) {
     const savedLogs = localStorage.getItem(STORAGE_LOGS_KEY);
     const savedSettings = localStorage.getItem(STORAGE_SETTINGS_KEY);
-    if (savedLogs) {
-      state.logs = JSON.parse(savedLogs);
+    let parsed = [];
+    try {
+      if (savedLogs) parsed = JSON.parse(savedLogs);
+    } catch {
+      parsed = [];
+    }
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      state.logs = parsed;
     } else {
       try {
         const seedRes = await fetch('./data/worklogs.json');
@@ -199,7 +213,11 @@ async function initData() {
         }
       } catch {}
     }
-    if (savedSettings) state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
+    if (savedSettings) {
+      try {
+        state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
+      } catch {}
+    }
   }
 
   const chip = document.getElementById('serverStatusChip');
@@ -207,7 +225,7 @@ async function initData() {
     chip.textContent = '로컬 서버 연결됨 (파일 자동저장)';
     chip.classList.add('online');
   } else {
-    chip.textContent = '브라우저 오프라인 모드';
+    chip.textContent = '브라우저 오프라인 모드 (자동 저장)';
     chip.classList.remove('online');
   }
 }
