@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5분 업무일지 기반 AI 업무지침(SOP) 자동화 플랫폼</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon">AI</div>
+          <div>
+            <div class="brand-title">AI 업무일지 → 업무지침(SOP) 자동화 플랫폼</div>
+            <div class="brand-sub">STD-MOIS-AIOS-001 표준 · 5분 입력으로 주간보고·정책브리프·SOP·인수인계 자동화</div>
+          </div>
+        </div>
+        <div class="header-status">
+          <span id="serverStatusChip" class="status-chip online">로컬 서버 연결됨</span>
+          <span id="aiModeChip" class="status-chip">엔진: 오프라인 로컬</span>
+          <span id="blockerAlertChip" class="status-chip alert" title="클릭하여 Blocker 이슈 확인">Blocker 0건</span>
+          <span id="userProfileChip" class="status-chip">김민수 주무관</span>
+          <button id="openSettingsBtn" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border-color:#334155;">⚙️ 설정 / 가져오기</button>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="주요 메뉴">
+        <button class="nav-tab active" data-tab="daily">1. 오늘의 일지 (5분 에디터)</button>
+        <button class="nav-tab" data-tab="report">2. 주간·월간 보고 자동생성</button>
+        <button class="nav-tab" data-tab="brief">3. 정책 브리프 변환 &amp; 레드팀 진단</button>
+        <button class="nav-tab" data-tab="sop">4. 업무지침(SOP) &amp; 인수인계 빌더</button>
+        <button class="nav-tab" data-tab="knowledge">5. 팀 지식 검색 (AI Q&amp;A &amp; 아카이브)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- ==================== TAB 1: 오늘의 일지 ==================== -->
+    <section id="tab-daily" class="tab-panel active">
+      <div class="split-layout">
+        <!-- 좌측 사이드바: 미완료 이월 & 최근 일지 -->
+        <aside>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">📌 미완료 할 일 (자동 이월)</h2>
+                <div class="card-subtitle">클릭 한 번으로 오늘 처리 업무로 가져오기</div>
+              </div>
+              <span id="carryoverCountBadge" class="badge badge-sec-l2">0건</span>
+            </div>
+            <div class="card-body" id="carryoverList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">🗂️ 작성된 일지 아카이브</h2>
+                <div class="card-subtitle">클릭하여 조회·수정</div>
+              </div>
+              <button id="newTodayLogBtn" class="btn btn-primary btn-xs">+ 오늘 새 일지</button>
+            </div>
+            <div class="card-body" id="recentLogsList" style="max-height: 440px; overflow-y: auto;"></div>
+          </div>
+        </aside>
+
+        <!-- 우측 메인: 6대 항목 5분 작성 폼 -->
+        <div>
+          <div class="editor-topbar">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:12px;color:var(--text-soft);">자동 규격 ID (`STD-MOIS-AIOS-001`)</div>
+                <strong id="currentLogIdDisplay" style="font-size:15px;font-family:Consolas,monospace;">LOG-20261228-EMP104</strong>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:12px;font-weight:600;color:var(--text-muted);">5분 작성 완성도</span>
+                <div class="progress-bar-wrap"><div id="formProgressFill" class="progress-bar-fill" style="width:0%"></div></div>
+                <span id="formProgressText" style="font-size:12px;font-weight:700;color:var(--primary);">0%</span>
+              </div>
+            </div>
+            <div class="btn-group">
+              <button id="previewSpecBtn" class="btn btn-sm">YAML/MD 규격 미리보기</button>
+              <button id="exportSingleMdBtn" class="btn btn-sm">.md 저장</button>
+              <button id="exportSingleDocxBtn" class="btn btn-sm">.docx 저장</button>
+              <button id="saveLogBtn" class="btn btn-primary">💾 PII 검사 후 일지 저장</button>
+            </div>
+          </div>
+
+          <div id="livePiiBanner" class="pii-banner safe">
+            <span id="livePiiText">🛡️ 실시간 PII 보안 감시 중: 개인정보(주민번호·휴대전화·계좌·이메일) 미감지</span>
+            <button id="quickMaskBtn" class="btn btn-danger btn-xs" style="display:none;">원클릭 [MASKED_PII] 치환</button>
+          </div>
+
+          <!-- 1 & 2. 날짜, 작성자, 보안등급 -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title"><span class="step-num">1</span> 날짜 · <span class="step-num">2</span> 작성자 및 보안 등급</h2>
+              <span id="securityPolicyHint" class="badge badge-sec-l2">L2 내부용</span>
+            </div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="logDate">1. 작성 날짜</label>
+                  <input type="date" id="logDate" />
+                </div>
+                <div class="field">
+                  <label for="logAuthor">2. 작성자</label>
+                  <input type="text" id="logAuthor" />
+                </div>
+                <div class="field">
+                  <label for="logEmpId">사번 / 코드</label>
+                  <input type="text" id="logEmpId" />
+                </div>
+                <div class="field">
+                  <label for="logDepartment">부서</label>
+                  <input type="text" id="logDepartment" />
+                </div>
+                <div class="field">
+                  <label for="logTeam">팀</label>
+                  <input type="text" id="logTeam" />
+                </div>
+                <div class="field">
+                  <label for="logSecurityLevel">보안 등급 (L1~L4 라우팅)</label>
+                  <select id="logSecurityLevel">
+                    <option value="L1_Public">L1 공개 (Public) — 전체 AI 허용</option>
+                    <option value="L2_Internal" selected>L2 내부용 (Internal) — 승인 AI 허용</option>
+                    <option value="L3_Restricted">L3 대외비 (Restricted) — 외부 AI 차단</option>
+                    <option value="L4_Confidential">L4 비밀 (Confidential) — 모든 AI 차단</option>
+                  </select>
+                </div>
+              </div>
+              <div id="securityLevelDesc" style="margin-top:8px;font-size:12px;color:var(--text-soft);"></div>
+            </div>
+          </div>
+
+          <!-- 3. 처리한 업무 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><span class="step-num">3</span> 처리한 업무 (자세한 내용)</h2>
+                <div class="card-subtitle">업무지침(SOP)의 '표준 처리 절차'와 주간보고 '추진 실적'의 원천 데이터</div>
+              </div>
+              <button id="addTaskRowBtn" class="btn btn-sm">+ 업무 항목 추가</button>
+            </div>
+            <div class="card-body" id="tasksContainer"></div>
+          </div>
+
+          <!-- 4. 어려웠던 점 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><span class="step-num">4</span> 처리하면서 어려웠던 점 (쟁점·예외)</h2>
+                <div class="card-subtitle">[팩트(근거확인)]와 [가정(검토중)]을 구분해 기록 · Blocker 체크 시 팀장 대시보드 연동</div>
+              </div>
+              <button id="addIssueRowBtn" class="btn btn-sm">+ 쟁점·예외 추가</button>
+            </div>
+            <div class="card-body" id="issuesContainer"></div>
+          </div>
+
+          <!-- 5. 잘한 업무 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><span class="step-num">5</span> 잘한 업무 (모범사례·노하우)</h2>
+                <div class="card-subtitle">시간을 아낀 팁이나 반복 활용할 노하우 · SOP '사전 체크리스트'로 자동 편찬</div>
+              </div>
+              <button id="addBestRowBtn" class="btn btn-sm">+ 노하우 추가</button>
+            </div>
+            <div class="card-body" id="bestPracticesContainer"></div>
+          </div>
+
+          <!-- 6. 향후 일주일 이내 할 일 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><span class="step-num">6</span> 향후 일주일 이내 할 일</h2>
+                <div class="card-subtitle">미완료 항목은 익일 화면 좌측 '자동 이월' 목록에 자동 노출됩니다</div>
+              </div>
+              <button id="addTodoRowBtn" class="btn btn-sm">+ 예정 업무 추가</button>
+            </div>
+            <div class="card-body" id="todosContainer"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 주간·월간 보고 ==================== -->
+    <section id="tab-report" class="tab-panel">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">📊 주간·월간 보고서 생성 조건</h2>
+          </div>
+          <div class="card-body">
+            <div class="field" style="margin-bottom:12px;">
+              <label for="reportType">보고서 구분</label>
+              <select id="reportType">
+                <option value="주간">주간 업무보고서 (매주 금요일용)</option>
+                <option value="월간">월간 업무보고서</option>
+              </select>
+            </div>
+            <div class="form-grid" style="margin-bottom:12px;">
+              <div class="field">
+                <label for="reportStartDate">시작일</label>
+                <input type="date" id="reportStartDate" />
+              </div>
+              <div class="field">
+                <label for="reportEndDate">종료일</label>
+                <input type="date" id="reportEndDate" />
+              </div>
+            </div>
+            <div class="btn-group" style="margin-bottom:12px;">
+              <button class="btn btn-xs" id="presetThisWeekBtn">최근 7일</button>
+              <button class="btn btn-xs" id="presetThisMonthBtn">이번 달 전체</button>
+              <button class="btn btn-xs" id="presetAllDatesBtn">전체 기간</button>
+            </div>
+            <div class="field" style="margin-bottom:16px;">
+              <label for="reportAreaFilter">업무 영역 필터</label>
+              <select id="reportAreaFilter"></select>
+            </div>
+            <button id="generateReportBtn" class="btn btn-primary" style="width:100%;">⚡ 원클릭 보고서 자동 생성</button>
+            <div style="margin-top:14px;padding:12px;border-radius:8px;background:var(--surface-subtle);font-size:12px;color:var(--text-muted);">
+              <strong>자동 반영 규칙 (Zero-Hallucination)</strong><br />
+              • 모든 실적·쟁점 끝에 <code>[근거: YYYY-MM-DD 일지]</code> 자동 표기<br />
+              • L4 비밀 일지는 자동 제외, L3 대외비는 외부 AI 전송 차단
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📝 생성된 보고서 미리보기</h2>
+              <div id="reportMetaInfo" class="card-subtitle">좌측 조건 선택 후 [원클릭 보고서 자동 생성]을 눌러주세요</div>
+            </div>
+            <div class="btn-group">
+              <button id="copyReportBtn" class="btn btn-sm" disabled>복사</button>
+              <button id="downloadReportMdBtn" class="btn btn-sm" disabled>.md 다운로드</button>
+              <button id="downloadReportDocxBtn" class="btn btn-sm" disabled>.docx (워드·한글)</button>
+              <button id="printReportPdfBtn" class="btn btn-sm" disabled>인쇄 / PDF</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="reportPreview" class="md-preview">
+              <div class="empty-state">기간을 선택하고 <strong>원클릭 보고서 자동 생성</strong> 버튼을 누르면<br/>① 핵심 요약(3줄) ② 의사결정 필요사항 ③ 영역별 실적 ④ 차주 계획 ⑤ 지침 후보가 자동 구성됩니다.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 정책 브리프 & 레드팀 ==================== -->
+    <section id="tab-brief" class="tab-panel">
+      <div class="equal-two-col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📄 장문 정책서·공문 원문 입력</h2>
+              <div class="card-subtitle">오퍼 5요소 + 60자 한 문장 요약 + 레드팀 리스크 사전 진단</div>
+            </div>
+            <div class="btn-group">
+              <button id="loadSamplePolicyBtn" class="btn btn-xs">예시 정책문 불러오기</button>
+              <label class="btn btn-xs" style="cursor:pointer;">
+                파일 열기 (.txt/.md)
+                <input type="file" id="policyFileInput" accept=".txt,.md" style="display:none;" />
+              </label>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="form-grid" style="margin-bottom:12px;">
+              <div class="field">
+                <label for="policyTitle">정책 / 공문 제목</label>
+                <input type="text" id="policyTitle" placeholder="예: 2027년 고향사랑 지정기부 사업 심사기준 개편안" />
+              </div>
+              <div class="field">
+                <label for="policySecLevel">문서 보안 등급</label>
+                <select id="policySecLevel">
+                  <option value="L1_Public">L1 공개</option>
+                  <option value="L2_Internal" selected>L2 내부용</option>
+                  <option value="L3_Restricted">L3 대외비 (외부 AI 차단)</option>
+                  <option value="L4_Confidential">L4 비밀 (모든 AI 차단)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:14px;">
+              <label for="policyRawText">정책 원문 / 공문 본문 (전송 전 자동 PII 마스킹 적용)</label>
+              <textarea id="policyRawText" style="min-height:260px;" placeholder="장문의 정책 계획서, 지침 초안, 공문 텍스트를 붙여넣으세요..."></textarea>
+            </div>
+            <div class="btn-group">
+              <button id="generateBriefBtn" class="btn btn-primary">✨ 1페이지 공유 브리프 변환</button>
+              <button id="runRedTeamBtn" class="btn btn-warning">🛡️ 레드팀(Red Team) 리스크 사전 진단</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="briefOutputTitle">📋 변환·진단 결과</h2>
+              <div id="briefMetaInfo" class="card-subtitle">전 팀원이 1분 만에 이해하는 브리프 또는 3개 관점 레드팀 리포트</div>
+            </div>
+            <div class="btn-group">
+              <button id="downloadBriefMdBtn" class="btn btn-sm" disabled>.md</button>
+              <button id="downloadBriefDocxBtn" class="btn btn-sm" disabled>.docx</button>
+              <button id="printBriefPdfBtn" class="btn btn-sm" disabled>인쇄/PDF</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="briefPreview" class="md-preview">
+              <div class="empty-state">좌측에 정책 원문을 입력하거나 <strong>예시 정책문 불러오기</strong>를 클릭한 뒤 변환 또는 레드팀 진단을 실행하세요.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SOP & 인수인계 빌더 ==================== -->
+    <section id="tab-sop" class="tab-panel">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">📘 업무지침(SOP) &amp; 인수인계 편찬 설정</h2>
+          </div>
+          <div class="card-body">
+            <div class="field" style="margin-bottom:12px;">
+              <label for="sopOutputMode">생성 산출물 유형</label>
+              <select id="sopOutputMode">
+                <option value="sop">표준 업무지침 (SOP v1.0) 편찬</option>
+                <option value="handover">원클릭 인수인계 패키지 (첫 7일 온보딩 + Do &amp; Don't)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:12px;">
+              <label for="sopPeriodFilter">대상 기간 (분기 / 연간)</label>
+              <select id="sopPeriodFilter">
+                <option value="ALL">연간 전체 (1~4분기 통합)</option>
+                <option value="Q1">1분기 (1~3월)</option>
+                <option value="Q2">2분기 (4~6월)</option>
+                <option value="Q3">3분기 (7~9월)</option>
+                <option value="Q4">4분기 (10~12월)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:16px;">
+              <label for="sopAreaFilter">업무 영역 선택</label>
+              <select id="sopAreaFilter"></select>
+            </div>
+            <button id="generateSopBtn" class="btn btn-primary" style="width:100%;">🏗️ 업무지침 / 인수인계서 자동 편찬</button>
+            <button id="auditSopWithRedTeamBtn" class="btn btn-warning" style="width:100%;margin-top:8px;" disabled>🛡️ 생성된 지침 초안 레드팀 진단하기</button>
+            <div style="margin-top:14px;padding:12px;border-radius:8px;background:#fefce8;border:1px solid #fde047;font-size:12px;color:#854d0e;">
+              <strong>검토 유도 규칙</strong><br />
+              일지 4번 항목 중 <span class="mark-review">[가정(검토중)]</span> 태그는 노란색 하이라이트로 강조 표시되어 담당자의 최종 확인 전 공식 지침 확정을 방지합니다.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📑 자동 편찬 미리보기</h2>
+              <div id="sopMetaInfo" class="card-subtitle">기간과 업무 영역을 선택해 SOP v1.0 또는 인수인계 패키지를 생성하세요</div>
+            </div>
+            <div class="btn-group">
+              <button id="downloadSopMdBtn" class="btn btn-sm" disabled>.md 다운로드</button>
+              <button id="downloadSopDocxBtn" class="btn btn-sm" disabled>.docx (워드·한글)</button>
+              <button id="printSopPdfBtn" class="btn btn-sm" disabled>인쇄 / PDF</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="sopPreview" class="md-preview">
+              <div class="empty-state">누적된 일일 업무일지의 3번(처리업무)·4번(예외/쟁점)·5번(노하우)을 자동 취합하여<br/>목차화된 <strong>표준 업무지침(SOP v1.0)</strong>과 <strong>7일 온보딩 인수인계서</strong>를 즉시 생성합니다.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: 팀 지식 검색 & 대시보드 ==================== -->
+    <section id="tab-knowledge" class="tab-panel">
+      <div class="kpi-grid" id="teamKpiGrid"></div>
+
+      <div class="equal-two-col">
+        <!-- 좌측: RAG 자연어 AI Q&A -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🔍 자연어 AI 지식 검색 (RAG Q&amp;A)</h2>
+              <div class="card-subtitle">과거 일지의 예외·반려 사유·근거 문서를 출처 각주와 함께 즉시 조회</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+              <input type="text" id="ragQuestionInput" placeholder="예: 지정기부 시설비 비중 반려 사유가 뭐였지?" />
+              <button id="ragSearchBtn" class="btn btn-primary" style="white-space:nowrap;">질문하기</button>
+            </div>
+            <div class="btn-group" style="margin-bottom:14px;">
+              <button class="btn btn-xs rag-sample-q">지정기부 시설비 비중 기준이 뭐였지?</button>
+              <button class="btn btn-xs rag-sample-q">답례품 정산 시간 단축 노하우</button>
+              <button class="btn btn-xs rag-sample-q">기부금 영수증 오류 민원 처리 방법</button>
+            </div>
+            <div id="ragAnswerBox" class="md-preview" style="min-height:240px;">
+              <div class="empty-state">팀에 축적된 일지에 대해 자연어로 질문해 보세요.<br/>모든 답변은 원본 일지 날짜와 문서 ID(<code>LOG-...</code>)를 출처로 제시합니다.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측: 팀장 Blocker 대시보드 + 영역별 타임라인 -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">🚨 팀장 의사결정 필요 현황 (Blocker 알림)</h2>
+                <div class="card-subtitle">실무자가 '지연/의사결정 필요'로 표시한 미해결 쟁점 모아보기</div>
+              </div>
+              <span id="blockerPanelCount" class="badge badge-blocker">0건</span>
+            </div>
+            <div class="card-body" id="blockerDashboardList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">🕒 업무 영역별 히스토리 타임라인</h2>
+                <div class="card-subtitle">특정 업무의 기준 확정 및 이슈 해결 경과 조회</div>
+              </div>
+              <select id="timelineAreaFilter" style="width:auto;padding:5px 10px;font-size:12.5px;"></select>
+            </div>
+            <div class="card-body" id="timelineContainer" style="max-height:380px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: PII 경고 & 원클릭 마스킹 ==================== -->
+  <div id="piiModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header" style="background:#fef2f2;">
+        <h3 style="margin:0;color:#991b1b;">🚨 개인정보(PII) 유출 위험 감지</h3>
+        <button class="btn btn-ghost btn-sm" data-close-modal="piiModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0;font-size:13.5px;">저장하려는 일지에 비식별화되지 않은 개인정보 패턴이 감지되었습니다. 보안 사고 방지를 위해 <strong>[MASKED_PII]</strong> 자동 치환 후 저장할 것을 강력히 권장합니다.</p>
+        <div id="piiModalFindings" style="background:#fff;border:1px solid #fecaca;border-radius:8px;padding:12px;max-height:220px;overflow-y:auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="piiModal">취소하고 직접 수정</button>
+        <button id="piiMaskAndSaveBtn" class="btn btn-danger">🛡️ 원클릭 [MASKED_PII] 치환 후 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: STD-MOIS-AIOS-001 YAML/MD 미리보기 ==================== -->
+  <div id="specModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width:780px;">
+      <div class="modal-header">
+        <h3 style="margin:0;">STD-MOIS-AIOS-001 자동 규격화 결과 (YAML + Markdown)</h3>
+        <button class="btn btn-ghost btn-sm" data-close-modal="specModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <pre id="specPreviewCode" class="code-block"></pre>
+      </div>
+      <div class="modal-footer">
+        <button id="copySpecBtn" class="btn">클립보드 복사</button>
+        <button class="btn btn-primary" data-close-modal="specModal">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: 설정 & 마크다운 Import/Backup ==================== -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal-box" style="max-width:720px;">
+      <div class="modal-header">
+        <h3 style="margin:0;">⚙️ 플랫폼 설정 · AI 라우팅 · 데이터 가져오기/백업</h3>
+        <button class="btn btn-ghost btn-sm" data-close-modal="settingsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <h4 style="margin:0 0 10px;color:var(--primary);">1. 기본 작성자 프로필</h4>
+        <div class="form-grid" style="margin-bottom:16px;">
+          <div class="field"><label>성명</label><input type="text" id="setUserName" /></div>
+          <div class="field"><label>사번/코드</label><input type="text" id="setEmpId" /></div>
+          <div class="field"><label>부서</label><input type="text" id="setDepartment" /></div>
+          <div class="field"><label>팀</label><input type="text" id="setTeam" /></div>
+        </div>
+
+        <h4 style="margin:16px 0 10px;color:var(--primary);">2. AI 엔진 및 보안 라우팅 설정</h4>
+        <div class="form-grid" style="margin-bottom:10px;">
+          <div class="field">
+            <label for="setAiMode">AI 처리 모드</label>
+            <select id="setAiMode">
+              <option value="local_rule">오프라인 로컬 분석 엔진 (API 키 불필요 / 무유출)</option>
+              <option value="gemini">Google Gemini API (L1·L2 허용, L3·L4 자동 차단)</option>
+              <option value="internal_llm">기관 내부 폐쇄망 LLM (OpenAI 호환, L1~L3 허용)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="setGeminiModel">Gemini 모델명</label>
+            <input type="text" id="setGeminiModel" placeholder="gemini-2.5-flash" />
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:16px;">
+          <div class="field">
+            <label for="setGeminiKey">Gemini API 키 (선택)</label>
+            <input type="password" id="setGeminiKey" placeholder="AIza..." />
+          </div>
+          <div class="field">
+            <label for="setInternalEndpoint">내부 폐쇄망 LLM URL (선택)</label>
+            <input type="url" id="setInternalEndpoint" placeholder="http://10.0.0.10:8000" />
+          </div>
+        </div>
+
+        <h4 style="margin:16px 0 10px;color:var(--primary);">3. 기존 마크다운 일지 가져오기(Import) &amp; 전체 백업</h4>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface-subtle);">
+          <label class="btn btn-sm" style="cursor:pointer;">
+            📥 .md 일지 파일 일괄 가져오기
+            <input type="file" id="importMdFilesInput" accept=".md,.txt" multiple style="display:none;" />
+          </label>
+          <button id="exportAllJsonBtn" class="btn btn-sm">💾 전체 데이터 JSON 백업</button>
+          <button id="exportAllMdBundleBtn" class="btn btn-sm">📄 전체 일지 통합 .md 백업</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="settingsModal">닫기</button>
+        <button id="saveSettingsBtn" class="btn btn-primary">설정 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

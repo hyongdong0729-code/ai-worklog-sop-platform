@@ -1,0 +1,31 @@
+{
+  "user": {
+    "name": "김민수",
+    "empId": "EMP104",
+    "role": "주무관",
+    "department": "자치행정과",
+    "team": "주민참여지원팀",
+    "accessRole": "staff"
+  },
+  "security": {
+    "defaultLevel": "L2_Internal",
+    "autoMaskOnSave": false,
+    "strictFactCheck": true
+  },
+  "ai": {
+    "mode": "local_rule",
+    "provider": "gemini",
+    "geminiApiKey": "",
+    "geminiModel": "gemini-2.5-flash",
+    "internalEndpoint": "",
+    "internalModel": "local-llm"
+  },
+  "workAreas": [
+    "고향사랑기부제·지정기부",
+    "주민참여예산",
+    "민원·행정심판",
+    "보조금·예산집행",
+    "정보공개·기록관리",
+    "일반서무·기타"
+  ]
+}
